@@ -1,11 +1,13 @@
 import type { InputHTMLAttributes } from "react";
+import { Icono, type NombreIcono } from "./Icono";
 
-type Props = InputHTMLAttributes<HTMLInputElement> & { etiqueta: string; ayuda?: string };
+type Props = InputHTMLAttributes<HTMLInputElement> & { etiqueta: string; ayuda?: string; icono?: NombreIcono };
 
-export function Campo({ etiqueta, ayuda, ...input }: Props) {
+export function Campo({ etiqueta, ayuda, icono, ...input }: Props) {
   return (
     <label className="campo">
       <span>{etiqueta}</span>
+      {icono && <Icono nombre={icono} tamano={20} />}
       <input autoComplete="off" {...input} />
       {ayuda && <small>{ayuda}</small>}
     </label>

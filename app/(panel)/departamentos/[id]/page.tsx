@@ -4,10 +4,13 @@ import { guardarDepartamento, guardarInquilino, quitarDepartamento, reactivarDep
 import { Campo } from "@/components/Campo";
 import { CamposInquilino } from "@/components/CamposInquilino";
 import { Formulario } from "@/components/Formulario";
+import { Icono } from "@/components/Icono";
+import { Encabezado, Panel, Volver } from "@/components/Piezas";
 import { exigirUsuario } from "@/lib/auth";
 import { consultar } from "@/lib/db";
 import { fecha, gs, hoy } from "@/lib/formato";
 import { leerId } from "@/lib/parametros";
+import { ultimaLectura } from "@/lib/resumen";
 
 export default async function Departamento({ params }: { params: Promise<{ id: string }> }) {
   await exigirUsuario();
@@ -26,15 +29,13 @@ export default async function Departamento({ params }: { params: Promise<{ id: s
 
   return (
     <>
-      <Link href="/departamentos">Volver a departamentos</Link>
-      <div>
-        <h1>Departamento {d.numero}</h1>
-        {d.descripcion && <p className="detalle">{d.descripcion}</p>}
-      </div>
+      <Volver href="/departamentos" a="departamentos" />
+      <Encabezado icono="edificio" titulo={`Departamento ${d.numero}`} detalle={d.descripcion}>
+        <a className="boton secundario" href="#datos"><Icono nombre="lapiz" tamano={20} />Editar departamento</a>
+      </Encabezado>
 
       {vigente ? (
-        <section className="panel">
-          <h2>Inquilino actual</h2>
+        <Panel icono="persona" titulo="Inquilino actual">
           <ul className="lista">
             <li>
               <Link href={`/inquilinos/${vigente.id}`}>{vigente.nombre}</Link>
@@ -42,25 +43,23 @@ export default async function Departamento({ params }: { params: Promise<{ id: s
               <strong>{gs(vigente.mensualidad)} por mes</strong>
             </li>
           </ul>
-        </section>
+        </Panel>
       ) : d.activo ? (
-        <section className="panel">
-          <h2>Agregar inquilino</h2>
-          <Formulario accion={guardarInquilino} boton="Agregar inquilino">
+        <Panel icono="personaMas" titulo="Agregar inquilino">
+          <Formulario accion={guardarInquilino} boton="Agregar inquilino" icono="personaMas">
             <input type="hidden" name="departamento_id" value={d.id} />
-            <CamposInquilino hoy={hoy()} />
+            <CamposInquilino hoy={hoy()} ultimaLectura={await ultimaLectura(d.id, hoy())} />
           </Formulario>
-        </section>
+        </Panel>
       ) : (
-        <section className="panel">
+        <Panel icono="edificio" titulo="Desactivado">
           <p>Este departamento está desactivado. Su historial se conserva.</p>
           <Formulario accion={reactivarDepartamento} boton="Reactivar" className="en-linea">{oculto}</Formulario>
-        </section>
+        </Panel>
       )}
 
       {anteriores.length > 0 && (
-        <section className="panel">
-          <h2>Inquilinos anteriores</h2>
+        <Panel icono="gente" titulo="Inquilinos anteriores">
           <ul className="lista">
             {anteriores.map((i) => (
               <li key={i.id}>
@@ -69,15 +68,15 @@ export default async function Departamento({ params }: { params: Promise<{ id: s
               </li>
             ))}
           </ul>
-        </section>
+        </Panel>
       )}
 
-      <section className="panel">
-        <h2>Datos del departamento</h2>
-        <Formulario accion={guardarDepartamento} boton="Guardar cambios">
+      <div id="datos">
+      <Panel icono="edificio" titulo="Datos del departamento">
+        <Formulario accion={guardarDepartamento} boton="Guardar cambios" icono="check">
           {oculto}
-          <Campo etiqueta="Número o nombre" name="numero" defaultValue={d.numero} maxLength={20} required />
-          <Campo etiqueta="Descripción (opcional)" name="descripcion" defaultValue={d.descripcion} maxLength={200} />
+          <Campo etiqueta="Número o nombre" icono="inicio" name="numero" defaultValue={d.numero} maxLength={20} required />
+          <Campo etiqueta="Descripción (opcional)" icono="nota" name="descripcion" defaultValue={d.descripcion} maxLength={200} />
         </Formulario>
         {d.activo && !vigente && (
           <Formulario
@@ -90,7 +89,8 @@ export default async function Departamento({ params }: { params: Promise<{ id: s
             {oculto}
           </Formulario>
         )}
-      </section>
+      </Panel>
+      </div>
     </>
   );
 }

@@ -1,4 +1,4 @@
-# Gestión de departamentos
+# ResidenApp
 
 Next.js (React + Node.js) y PostgreSQL.
 

@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   poweredByHeader: false,
+  serverExternalPackages: ["pdfkit"],
+  outputFileTracingIncludes: { "/recibos/**": ["./lib/fuentes/*.woff"], "/r/**": ["./lib/fuentes/*.woff"] }, // las letras del PDF
+  devIndicators: { position: "bottom-right" }, // a la izquierda tapa el nombre del usuario
   turbopack: { root: import.meta.dirname },
   async headers() {
     return [

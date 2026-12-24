@@ -14,6 +14,15 @@ export function leerEntero(texto: string): number | null {
   return n <= 999_999_999_999 ? n : null;
 }
 
+/** Número para wa.me, con código de país. Los locales ("0981 000 000") se toman como de Paraguay. */
+export function telefonoWhatsapp(telefono: string) {
+  const digitos = telefono.replace(/\D/g, "");
+  if (telefono.trim().startsWith("+")) return digitos;
+  if (digitos.startsWith("00")) return digitos.slice(2);
+  if (digitos.startsWith("0")) return `595${digitos.slice(1)}`;
+  return digitos.length === 9 && digitos.startsWith("9") ? `595${digitos}` : digitos;
+}
+
 /** "2026-01-31" -> "31/01/2026" */
 export const fecha = (iso: string) => iso.split("-").reverse().join("/");
 
@@ -29,3 +38,6 @@ export function mes(iso: string) {
 export function hoy() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Asuncion", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
+
+/** Lo que toca pagar por mes de una garantía parcelada; si no es exacto, el último pago es menor. */
+export const cuotaGarantia = (total: number, cuotas: number) => Math.ceil(total / cuotas);

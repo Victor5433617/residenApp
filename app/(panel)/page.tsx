@@ -1,25 +1,19 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { GraficoCobros } from "@/components/GraficoCobros";
-import { Avance, Avatar, Chip, Indicador } from "@/components/Piezas";
+import { Icono } from "@/components/Icono";
+import { Avance, Avatar, Chip, Indicador, Panel } from "@/components/Piezas";
 import { exigirUsuario } from "@/lib/auth";
 import { consultar } from "@/lib/db";
 import { gs, mes } from "@/lib/formato";
-import { periodoActual, resumenDepartamentos } from "@/lib/resumen";
-
-type Deudor = { id: number; nombre: string; numero: string; meses: number; total: number; garantia: number };
+import { deudoresAnteriores, periodoActual, resumenDepartamentos, type Deudor } from "@/lib/resumen";
 
 export default async function Inicio() {
   await exigirUsuario();
   const periodo = periodoActual();
   const [departamentos, anteriores, cobrado] = await Promise.all([
     resumenDepartamentos(),
-    // Quienes ya se fueron pero quedaron debiendo meses.
-    consultar<Deudor>(
-      `SELECT i.id, i.nombre, d.numero, count(*) AS meses, sum(c.total)::bigint AS total, 0 AS garantia
-       FROM cobros c JOIN inquilinos i ON i.id = c.inquilino_id JOIN departamentos d ON d.id = i.departamento_id
-       WHERE c.pagado_en IS NULL AND i.fecha_salida IS NOT NULL GROUP BY i.id, d.numero`,
-    ),
+    deudoresAnteriores(),
     consultar<{ mes: string; alquiler: number; energia: number }>(
       `SELECT m::date AS mes, coalesce(sum(c.alquiler), 0)::bigint AS alquiler, coalesce(sum(c.energia), 0)::bigint AS energia
        FROM generate_series($1::date - interval '5 months', $1::date, interval '1 month') m
@@ -47,52 +41,49 @@ export default async function Inicio() {
   const esteMes = cobrado[cobrado.length - 1];
   const inquilinos = (n: number) => `${n} ${n === 1 ? "inquilino" : "inquilinos"}`;
 
+  const morosos = debenMeses + anteriores.length;
+  const sinCargar = ocupados.filter((d) => !d.mes_pagado && !d.meses_pendientes).length;
+  const situacion = !ocupados.length && !morosos
+    ? { tono: "gris", titulo: "Sin inquilinos", detalle: "Agregalos en Departamentos" }
+    : morosos
+      ? { tono: "mal", titulo: "Con atrasos", detalle: `${inquilinos(morosos)} ${morosos === 1 ? "debe" : "deben"} meses` }
+      : salteados.length || sinCargar
+        ? { tono: "gris", titulo: "Falta cargar", detalle: salteados.length ? "Hay meses anteriores sin cargar" : `${nombreMes[0].toUpperCase()}${nombreMes.slice(1)}, de ${inquilinos(sinCargar)}` }
+        : { tono: "ok", titulo: "Al día", detalle: "Sin morosidad este mes" };
+
   return (
     <>
       <section className="portada">
         <div className="portada-texto">
+          <p className="mes"><Icono nombre="calendario" tamano={20} />{mes(periodo)}</p>
           <h1>Así está tu edificio</h1>
-          <p>{mes(periodo)}</p>
+          <p>Total por cobrar</p>
+          <p className="total">{gs(porCobrar)}</p>
+          <Avance valor={pagaron} total={ocupados.length} etiqueta={`${pagaron} de ${inquilinos(ocupados.length)} pagaron ${nombreMes}`} />
+          <p className="pagaron">
+            <span><Icono nombre="calendario" tamano={18} />Pagaron {nombreMes}</span>
+            <span><Icono nombre="gente" tamano={18} />{pagaron} de {inquilinos(ocupados.length)}</span>
+          </p>
+        </div>
+        <div className={`estado ${situacion.tono}`}>
+          <span className="cuadro-icono"><Icono nombre={situacion.tono === "ok" ? "check" : "alerta"} tamano={28} /></span>
           <div>
-            <p>Total por cobrar</p>
-            <p className="total">{gs(porCobrar)}</p>
-          </div>
-          <div className="pagaron">
-            <p><span>Pagaron {nombreMes}</span><strong>{pagaron} de {inquilinos(ocupados.length)}</strong></p>
-            <Avance valor={pagaron} total={ocupados.length} etiqueta={`${pagaron} de ${inquilinos(ocupados.length)} pagaron ${nombreMes}`} />
+            <p>Estado del edificio</p>
+            <strong>{situacion.titulo}</strong>
+            <p>{activos.length ? situacion.detalle : <Link href="/departamentos/nuevo">Creá el primer departamento</Link>}</p>
           </div>
         </div>
-        {activos.length ? (
-          <div className="edificio">
-            <div className="tanque" />
-            <div className="techo" />
-            <div className="fachada">
-              <div className="ventanas" style={{ gridTemplateColumns: `repeat(${Math.min(3, activos.length)}, minmax(0, 1fr))` }}>
-                {activos.map((d) => (
-                  <Link key={d.id} href={d.href} className={`ventana ${d.inquilino_id ? d.tono : "libre"}`} aria-label={`Departamento ${d.numero}: ${d.nombre ? `${d.nombre}, ` : ""}${d.estado}`}>
-                    <strong>{d.numero}</strong>
-                    <span>{d.estado}</span>
-                  </Link>
-                ))}
-              </div>
-              <div className="puerta" />
-            </div>
-          </div>
-        ) : (
-          <p className="portada-vacia">Todavía no hay departamentos. <Link href="/departamentos/nuevo">Creá el primero</Link></p>
-        )}
       </section>
 
       <div className="indicadores">
         <Indicador icono="gente" tono="ok" titulo="Inquilinos" valor={String(ocupados.length)} detalle={`${libres} ${libres === 1 ? "departamento libre" : "departamentos libres"}`} />
         <Indicador icono="alerta" tono={conDeuda.length ? "mal" : "ok"} titulo="Con deuda" valor={`${conDeuda.length} de ${ocupados.length}`} detalle={`${debenMeses} ${debenMeses === 1 ? "debe" : "deben"} mensualidades`} />
-        <Indicador icono="plata" tono="ok" titulo={`Cobrado en ${nombreMes}`} valor={gs(esteMes.alquiler + esteMes.energia)} detalle="Alquiler y energía" />
+        <Indicador icono="billetera" tono="ok" titulo={`Cobrado en ${nombreMes}`} valor={gs(esteMes.alquiler + esteMes.energia)} detalle="Alquiler y energía" />
         <Indicador icono="escudo" tono="gris" titulo="Garantías por cobrar" valor={gs(garantias)} detalle={inquilinos(conGarantia.length)} />
       </div>
 
       <div className="columnas">
-        <section className="panel ancha">
-          <h2>Quiénes están en deuda</h2>
+        <Panel className="ancha" icono="inicio" titulo="Quiénes están en deuda" lado={<Link className="lado" href="/departamentos?ver=deuda">Ver todos<Icono nombre="seguir" tamano={18} /></Link>}>
           {salteados.length > 0 && (
             <p className="alerta">
               Hay meses anteriores sin cargar: {salteados.map((d, n) => <Fragment key={d.id}>{n > 0 && ", "}<Link href={d.href}>{d.nombre}</Link> ({d.meses_salteados})</Fragment>)}
@@ -107,7 +98,7 @@ export default async function Inicio() {
                     <tr key={d.id}>
                       <td>
                         <div className="persona">
-                          <Avatar nombre={d.nombre} tono={d.meses ? "mal" : "gris"} />
+                          <Avatar nombre={d.nombre} tono={d.meses ? "mal" : "ok"} />
                           <div><Link href={`/inquilinos/${d.id}`}>{d.nombre}</Link><small>Depto. {d.numero}{d.seFue && ", ya se fue"}</small></div>
                         </div>
                       </td>
@@ -115,7 +106,7 @@ export default async function Inicio() {
                         <strong>{gs(d.total)}</strong>
                         <div className="chips">
                           {d.meses > 0 && <Chip tono="mal">{d.meses} {d.meses === 1 ? "mes" : "meses"}</Chip>}
-                          {d.garantia > 0 && <Chip tono="gris">Garantía</Chip>}
+                          {d.garantia > 0 && <Chip tono="ok">Garantía</Chip>}
                         </div>
                       </td>
                     </tr>
@@ -125,11 +116,10 @@ export default async function Inicio() {
               </table>
             </div>
           )}
-        </section>
-        <section className="panel angosta">
-          <h2>Cobrado por mes</h2>
+        </Panel>
+        <Panel className="angosta" icono="grafico" titulo="Cobrado por mes">
           <GraficoCobros meses={cobrado} />
-        </section>
+        </Panel>
       </div>
     </>
   );

@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Figtree } from "next/font/google";
+import { Figtree } from "next/font/google";
+import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import "./globals.css";
 
-const titulos = Bricolage_Grotesque({ subsets: ["latin"], variable: "--fuente-titulos" });
 const texto = Figtree({ subsets: ["latin"], variable: "--fuente-texto" });
 
 export const metadata: Metadata = {
-  title: { default: "Gestión de departamentos", template: "%s · Gestión de departamentos" },
+  title: { default: "ResidenApp", template: "%s · ResidenApp" },
   robots: { index: false, follow: false },
 };
 
-export default function Layout({ children }: { children: ReactNode }) {
+export default async function Layout({ children }: { children: ReactNode }) {
+  const tema = (await cookies()).get("tema")?.value === "oscuro" ? "oscuro" : "claro";
   return (
-    <html lang="es-PY" className={`${titulos.variable} ${texto.variable}`}>
+    <html lang="es-PY" data-tema={tema} className={texto.variable}>
       <body>{children}</body>
     </html>
   );

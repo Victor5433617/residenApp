@@ -7,6 +7,7 @@ import { LARGO_MINIMO } from "@/scripts/clave.mjs";
 import { cambiarClave, cerrarSesion, exigirUsuario, iniciarSesion } from "@/lib/auth";
 import { consultar, transaccion } from "@/lib/db";
 import { gs, hoy, leerEntero } from "@/lib/formato";
+import { COLORES, VARIABLES, type ConfigRecibo } from "@/lib/recibo";
 
 export type Estado = { error?: string; ok?: string };
 
@@ -100,6 +101,44 @@ export async function guardarPrecio(_: Estado, f: FormData) {
   });
 }
 
+export async function guardarRecibo(_: Estado, f: FormData) {
+  return ejecutar(async () => {
+    const plantilla = (campo: "en_concepto" | "whatsapp" | "concepto_alquiler", nombre: string, max: number) => {
+      const v = texto(f, campo, nombre, { max: max + 50 }).replaceAll("\r\n", "\n");
+      const mal = [...v.matchAll(/\{(.*?)\}/g)].find((m) => !VARIABLES[campo].includes(m[1]));
+      if (mal) throw new ErrorDeUso(`${nombre}: no existe el dato ${mal[0]}.`);
+      return v;
+    };
+    const color = String(f.get("color")) as keyof typeof COLORES;
+    if (!Object.hasOwn(COLORES, color)) throw new ErrorDeUso("Elegí un color.");
+    const logo = String(f.get("logo") ?? "");
+    if (logo && (logo.length > 500_000 || !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(logo))) throw new ErrorDeUso("No se pudo usar ese logo. Probá con otra imagen.");
+    const recibo: ConfigRecibo = {
+      nombre: texto(f, "nombre", "Nombre de quien cobra", { max: 80 }),
+      documento: texto(f, "documento", "RUC o cédula", { max: 30, opcional: true }),
+      direccion: texto(f, "direccion", "Dirección", { opcional: true }),
+      ciudad: texto(f, "ciudad", "Ciudad", { max: 50 }),
+      telefono: texto(f, "telefono", "Teléfono", { max: 40, opcional: true }),
+      correo: texto(f, "correo", "Correo", { max: 80, opcional: true }),
+      actividad: texto(f, "actividad", "Actividad", { max: 200, opcional: true }),
+      logo,
+      color,
+      titulo: texto(f, "titulo", "Título", { max: 20 }),
+      concepto_alquiler: plantilla("concepto_alquiler", "Renglón del alquiler", 40),
+      concepto_energia: texto(f, "concepto_energia", "Renglón de la energía", { max: 40 }),
+      concepto_garantia: texto(f, "concepto_garantia", "Renglón de la garantía", { max: 40 }),
+      en_concepto: plantilla("en_concepto", "En concepto de", 600),
+      firma: texto(f, "firma", "Debajo de la firma", { max: 40, opcional: true }),
+      pie: texto(f, "pie", "Pie", { max: 90, opcional: true }),
+      datos_pago: texto(f, "datos_pago", "Datos para pagar", { max: 200, opcional: true }),
+      whatsapp: plantilla("whatsapp", "Mensaje de WhatsApp", 1000),
+      lecturas: f.has("lecturas"),
+    };
+    await consultar("UPDATE configuracion SET recibo = $1, actualizado_en = now()", [recibo]);
+    return "Recibo guardado.";
+  });
+}
+
 // ---------- Departamentos ----------
 
 export async function guardarDepartamento(_: Estado, f: FormData) {
@@ -114,6 +153,7 @@ export async function guardarDepartamento(_: Estado, f: FormData) {
     }
   });
   if (nuevo) redirect(`/departamentos/${nuevo}`);
+  if (!estado.error) redirect("/departamentos");
   return estado;
 }
 
@@ -169,7 +209,11 @@ export async function guardarInquilino(_: Estado, f: FormData) {
         entero(f, "mensualidad", "Mensualidad", 1),
         entero(f, "garantia_total", "Garantía"),
         dia(f, "fecha_ingreso", "Fecha de ingreso"),
+        // El campo solo viene si se tildó "Parcelar"; sin garantía no hay nada que parcelar.
+        f.has("garantia_cuotas") && leerEntero(String(f.get("garantia_total"))) ? entero(f, "garantia_cuotas", "Meses de la garantía", 2) : 1,
+        f.get("id") && !f.get("lectura_inicial") ? null : entero(f, "lectura_inicial", "Lectura del medidor"),
       ];
+      if ((datos[6] as number) > 36) throw new ErrorDeUso("La garantía se puede parcelar en 36 meses como máximo.");
       const [garantia, ingreso] = [datos[4] as number, datos[5] as string];
       if (f.get("id")) {
         const actual = await bloquearInquilino(c, id(f));
@@ -178,7 +222,7 @@ export async function guardarInquilino(_: Estado, f: FormData) {
           throw new ErrorDeUso("La garantía ya fue liquidada, no se puede cambiar el monto.");
         if (actual.fecha_salida && ingreso > actual.fecha_salida) throw new ErrorDeUso("El ingreso no puede ser posterior a la salida.");
         await c.query(
-          `UPDATE inquilinos SET nombre = $1, cedula = $2, telefono = $3, mensualidad = $4, garantia_total = $5, fecha_ingreso = $6 WHERE id = $7`,
+          `UPDATE inquilinos SET nombre = $1, cedula = $2, telefono = $3, mensualidad = $4, garantia_total = $5, fecha_ingreso = $6, garantia_cuotas = $7, lectura_inicial = $8 WHERE id = $9`,
           [...datos, actual.id],
         );
         destino = actual.id;
@@ -186,8 +230,8 @@ export async function guardarInquilino(_: Estado, f: FormData) {
         const dep = await c.query("SELECT activo FROM departamentos WHERE id = $1 FOR UPDATE", [id(f, "departamento_id")]);
         if (!dep.rows[0]?.activo) throw new ErrorDeUso("El departamento no está activo.");
         const { rows } = await c.query(
-          `INSERT INTO inquilinos (nombre, cedula, telefono, mensualidad, garantia_total, fecha_ingreso, departamento_id)
-           VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+          `INSERT INTO inquilinos (nombre, cedula, telefono, mensualidad, garantia_total, fecha_ingreso, garantia_cuotas, lectura_inicial, departamento_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
           [...datos, id(f, "departamento_id")],
         );
         destino = rows[0].id;
@@ -249,12 +293,13 @@ export async function agregarPagoGarantia(_: Estado, f: FormData) {
       if (i.fecha_salida) throw new ErrorDeUso("El inquilino ya se fue, su garantía no se cobra.");
       if (i.garantia_liquidada_en) throw new ErrorDeUso("La garantía ya fue liquidada.");
       if (monto > saldo) throw new ErrorDeUso(`El pago supera el saldo de la garantía (${gs(saldo)}).`);
-      await c.query("INSERT INTO garantia_pagos (inquilino_id, fecha, monto, nota) VALUES ($1, $2, $3, $4)", [
+      const { rows } = await c.query("INSERT INTO garantia_pagos (inquilino_id, fecha, monto, nota) VALUES ($1, $2, $3, $4) RETURNING id", [
         i.id,
         dia(f, "fecha", "Fecha"),
         monto,
         texto(f, "nota", "Nota", { max: 200, opcional: true }),
       ]);
+      await c.query("INSERT INTO recibos (garantia_pago_id) VALUES ($1)", [rows[0].id]);
       return monto === saldo ? "Garantía cancelada: ya pagó todo." : `Pago registrado. Falta ${gs(saldo - monto)}`;
     }),
   );
@@ -332,10 +377,10 @@ export async function guardarCobro(_: Estado, f: FormData) {
         [...datos, id(f, "inquilino_id"), entero(f, "precio_visto", "Precio del kWh")],
       );
       if (!filas.length) throw new ErrorDeUso("El precio del kWh cambió. Recargá la página para ver el total correcto.");
-      return "Mes cargado como pendiente.";
+      volverA = id(f, "inquilino_id");
     }
   });
-  if (volverA) redirect(`/inquilinos/${volverA}`);
+  if (volverA) redirect(`/inquilinos/${volverA}?ver=historial`);
   return estado;
 }
 
@@ -343,7 +388,12 @@ export async function marcarPagado(_: Estado, f: FormData) {
   return ejecutar(async () => {
     const cuando = dia(f, "fecha", "Fecha de pago");
     if (cuando > hoy()) throw new ErrorDeUso("La fecha de pago no puede ser futura.");
-    await consultar("UPDATE cobros SET pagado_en = $2 WHERE id = $1", [id(f), cuando]);
+    await transaccion(async (c) => {
+      const { rows } = await c.query("UPDATE cobros SET pagado_en = $2 WHERE id = $1 RETURNING id", [id(f), cuando]);
+      if (!rows.length) throw new ErrorDeUso("Ese mes ya no existe.");
+      // Si ya tuvo recibo (se volvió a pendiente para corregirlo), conserva su número.
+      await c.query("INSERT INTO recibos (cobro_id) SELECT $1::integer WHERE NOT EXISTS (SELECT 1 FROM recibos WHERE cobro_id = $1)", [rows[0].id]);
+    });
   });
 }
 

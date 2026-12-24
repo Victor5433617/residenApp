@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { gs, mes } from "@/lib/formato";
+import { Icono } from "./Icono";
 
 type Mes = { mes: string; alquiler: number; energia: number };
 
@@ -56,8 +57,11 @@ export function GraficoCobros({ meses }: { meses: Mes[] }) {
         </div>
       </div>
       <p aria-live="polite" className="lectura">
-        <strong>{mes(actual.mes)}: {gs(actual.alquiler + actual.energia)}</strong>
-        Alquiler {gs(actual.alquiler)}, energía {gs(actual.energia)}
+        <span className="cuadro-icono ok"><Icono nombre="calendario" /></span>
+        <span>
+          <strong>{mes(actual.mes)}: {gs(actual.alquiler + actual.energia)}</strong>
+          Alquiler {gs(actual.alquiler)}, energía {gs(actual.energia)}
+        </span>
       </p>
     </>
   );
