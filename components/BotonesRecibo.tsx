@@ -13,14 +13,22 @@ function bajar(url: string) {
 export function BotonesRecibo({ url, telefono, mensaje, adjuntar }: { url: string; telefono: string; mensaje: string; adjuntar: boolean }) {
   const pdf = useRef<File>(null);
   const [aviso, setAviso] = useState("");
+  const datos = `phone=${telefono}&text=${encodeURIComponent(mensaje)}`;
 
   /**
    * Con el enlace en el mensaje alcanza con abrir el chat. Sin él hay que mandar el PDF: en el celular se comparte
    * (WhatsApp suele descartar el texto que acompaña a un archivo) y en la computadora se descarga para adjuntarlo.
    */
   async function enviar(e: React.MouseEvent) {
-    if (!adjuntar) return;
     const celular = matchMedia("(pointer: coarse)").matches;
+    if (!adjuntar) {
+      // wa.me pasa por una página que a veces no encuentra la aplicación y ofrece descargarla.
+      if (celular) {
+        e.preventDefault();
+        location.href = `whatsapp://send?${datos}`;
+      }
+      return;
+    }
     if (!celular || !navigator.canShare?.({ files: [new File([], "r.pdf", { type: "application/pdf" })] })) {
       bajar(url);
       setAviso("El PDF se descargó: arrastralo al chat.");

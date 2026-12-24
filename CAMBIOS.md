@@ -5,7 +5,7 @@ Lo más nuevo va arriba.
 ## 2026-12-23
 
 ### WhatsApp desde el celular
-- Con el sistema publicado, el botón abre el chat del inquilino con el mensaje y el enlace al recibo. Antes compartía el PDF y WhatsApp descartaba el texto. No hay que ejecutar nada.
+- Con el sistema publicado, el botón abre la aplicación de WhatsApp en el chat del inquilino, con el mensaje y el enlace al recibo, sin pasar por la página que ofrecía descargarla. Antes compartía el PDF y WhatsApp descartaba el texto. No hay que ejecutar nada.
 
 ### Editar departamentos a la vista
 - Cada tarjeta de Departamentos tiene un lápiz, y la página del departamento un botón "Editar departamento". Antes el formulario estaba solo al final de esa página. No hay que ejecutar nada.
