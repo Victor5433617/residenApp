@@ -2,17 +2,23 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { guardarRecibo } from "@/app/acciones";
-import { ANCHO, armarRecibo, COLORES, conceptoGarantia, conceptosMes, mensajeWhatsapp, RECIBO_DE_FABRICA, VARIABLES, type ConfigRecibo, type Medir, type Pieza } from "@/lib/recibo";
+import { ANCHO, armarRecibo, COLORES, conceptoGarantia, conceptosMes, mensajeCobro, mensajeWhatsapp, RECIBO_DE_FABRICA, VARIABLES, type ConfigRecibo, type Medir, type Pieza } from "@/lib/recibo";
 import { Campo } from "./Campo";
 import { Formulario } from "./Formulario";
 import { Icono } from "./Icono";
 
 type Clave = Exclude<keyof ConfigRecibo, "lecturas" | "color" | "logo">;
 
+const ENERO = { periodo: "2027-01-01", alquiler: 1_800_000, energia: 284_700, consumo: 438, lectura_anterior: 389, lectura_actual: 827 };
 const EJEMPLOS = {
-  mes: { nombre: "Un mes", fecha: "2027-01-23", conceptos: (c: ConfigRecibo) => conceptosMes({ periodo: "2027-01-01", alquiler: 1_800_000, energia: 284_700, consumo: 438, lectura_anterior: 389, lectura_actual: 827 }, c) },
+  mes: { nombre: "Un mes", fecha: "2027-01-23", conceptos: (c: ConfigRecibo) => conceptosMes(ENERO, c) },
   garantia: { nombre: "Garantía", fecha: "2026-12-23", conceptos: (c: ConfigRecibo) => conceptoGarantia(1, [{ id: 1, monto: 500_000 }], { total: 1_500_000, cuotas: 3 }, c) },
 };
+
+/** Cómo se ve el mensaje en WhatsApp, con las negritas. */
+function Globo({ mensaje }: { mensaje: string }) {
+  return <p className="globo">{mensaje.split(/\*([^*\n]+)\*/).map((t, n) => (n % 2 ? <strong key={n}>{t}</strong> : t))}</p>;
+}
 
 function Dibujo({ p }: { p: Pieza }) {
   if (p.t === "texto") return <text x={p.x} y={p.y} fontSize={p.tam} fontWeight={p.peso} fill={p.color}>{p.texto}</text>;
@@ -56,15 +62,15 @@ export function EditorRecibo({ guardado }: { guardado: ConfigRecibo }) {
   const campo = (nombre: Clave, maxLength: number) => ({ name: nombre, value: c[nombre], maxLength, onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => poner(nombre, e.target.value) });
   const irA = (nombre: string) => caja.current?.querySelector<HTMLElement>(`[name="${nombre}"], [data-campo="${nombre}"]`)?.focus();
 
-  function agregarDato(nombre: "en_concepto" | "whatsapp", dato: string) {
+  function agregarDato(nombre: "en_concepto" | "whatsapp" | "cobro", dato: string) {
     const area = caja.current!.querySelector<HTMLTextAreaElement>(`textarea[name=${nombre}]`)!;
     area.focus();
     area.setRangeText(`{${dato}}`, area.selectionStart, area.selectionEnd, "end");
     poner(nombre, area.value);
   }
-  const area = (nombre: "en_concepto" | "whatsapp", etiqueta: string, filas: number) => (
+  const area = (nombre: "en_concepto" | "whatsapp" | "cobro", etiqueta: string, filas: number) => (
     <div className="campo ancho">
-      <label className="campo"><span>{etiqueta}</span><textarea rows={filas} required {...campo(nombre, nombre === "whatsapp" ? 1000 : 600)} /></label>
+      <label className="campo"><span>{etiqueta}</span><textarea rows={filas} required {...campo(nombre, nombre === "en_concepto" ? 600 : 1000)} /></label>
       <div className="datos">
         <small>Agregar un dato:</small>
         {VARIABLES[nombre].map((d) => <button key={d} type="button" onClick={() => agregarDato(nombre, d)}>{d === "datos_pago" ? "datos para pagar" : d === "numero" ? "número" : d}</button>)}
@@ -87,7 +93,7 @@ export function EditorRecibo({ guardado }: { guardado: ConfigRecibo }) {
         <Campo etiqueta="Teléfono (opcional)" icono="telefono" type="tel" {...campo("telefono", 40)} />
         <Campo etiqueta="Correo (opcional)" {...campo("correo", 80)} />
         <Campo etiqueta="Actividad (opcional)" {...campo("actividad", 200)} ayuda="En letra chica, debajo del logo." />
-        <Campo etiqueta="Datos para pagar (opcional)" {...campo("datos_pago", 200)} ayuda="Alias o cuenta. Va solo en el mensaje de WhatsApp." />
+        <Campo etiqueta="Datos para pagar (opcional)" {...campo("datos_pago", 200)} ayuda="Alias o cuenta. Va solo en los mensajes de WhatsApp." />
         <div className="campo">
           <label className="campo">
             <span>Logo (opcional)</span>
@@ -122,10 +128,14 @@ export function EditorRecibo({ guardado }: { guardado: ConfigRecibo }) {
         <Campo etiqueta="Pie" {...campo("pie", 90)} />
         <label className="tilde"><input type="checkbox" name="lecturas" value="si" checked={c.lecturas} onChange={(ev) => poner("lecturas", ev.target.checked)} />Mostrar lecturas del medidor</label>
         {area("en_concepto", "En concepto de", 2)}
-        {area("whatsapp", "Mensaje de WhatsApp", 14)}
+        <h3>Mensajes de WhatsApp</h3>
+        <p className="ancho tenue">Lo que va entre *asteriscos* sale en negrita. Debajo de cada uno ves cómo le llega al inquilino.</p>
+        {area("cobro", "Para cobrar un mes pendiente", 12)}
+        <div className="campo ancho"><Globo mensaje={mensajeCobro(datos, ENERO, c)} /></div>
+        {area("whatsapp", "Con el recibo, cuando ya pagó", 14)}
         <div className="campo ancho">
-          <small>Así le llega al inquilino. Lo que va entre *asteriscos* sale en negrita. El enlace se manda recién cuando el sistema esté publicado en internet.</small>
-          <p className="globo">{mensajeWhatsapp(datos, c, "https://tu-sitio.com/r/…").split(/\*([^*\n]+)\*/).map((t, n) => (n % 2 ? <strong key={n}>{t}</strong> : t))}</p>
+          <Globo mensaje={mensajeWhatsapp(datos, c, "https://tu-sitio.com/r/…")} />
+          <small>El enlace se manda recién cuando el sistema esté publicado en internet.</small>
         </div>
         <button type="button" className="enlace restaurar" onClick={() => { const { nombre, documento, direccion, ciudad, telefono, correo, actividad, datos_pago, logo } = c; setC({ ...RECIBO_DE_FABRICA, nombre, documento, direccion, ciudad, telefono, correo, actividad, datos_pago, logo }); }}>Volver al diseño original</button>
       </Formulario>

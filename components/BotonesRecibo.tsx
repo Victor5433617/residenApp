@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Icono } from "./Icono";
 
 function bajar(url: string) {
@@ -10,26 +10,29 @@ function bajar(url: string) {
   a.remove();
 }
 
+const esCelular = () => matchMedia("(pointer: coarse)").matches;
+
+/** Abre el chat con el mensaje escrito. En el celular va directo a la aplicación: la página de wa.me a veces no la encuentra y ofrece descargarla. */
+export function BotonWhatsapp({ telefono, mensaje, children }: { telefono: string; mensaje: string; children: ReactNode }) {
+  const texto = encodeURIComponent(mensaje);
+  function abrir(e: React.MouseEvent) {
+    if (!esCelular()) return;
+    e.preventDefault();
+    location.href = `whatsapp://send?phone=${telefono}&text=${texto}`;
+  }
+  return <a className="boton chico" href={`https://wa.me/${telefono}?text=${texto}`} target="_blank" rel="noreferrer" onClick={abrir}><Icono nombre="whatsapp" tamano={19} />{children}</a>;
+}
+
 export function BotonesRecibo({ url, telefono, mensaje, adjuntar }: { url: string; telefono: string; mensaje: string; adjuntar: boolean }) {
   const pdf = useRef<File>(null);
   const [aviso, setAviso] = useState("");
-  const datos = `phone=${telefono}&text=${encodeURIComponent(mensaje)}`;
 
   /**
-   * Con el enlace en el mensaje alcanza con abrir el chat. Sin él hay que mandar el PDF: en el celular se comparte
-   * (WhatsApp suele descartar el texto que acompaña a un archivo) y en la computadora se descarga para adjuntarlo.
+   * Solo si el mensaje no lleva el enlace al recibo: en el celular se comparte el PDF (WhatsApp suele descartar
+   * el texto que acompaña a un archivo) y en la computadora se descarga para adjuntarlo.
    */
   async function enviar(e: React.MouseEvent) {
-    const celular = matchMedia("(pointer: coarse)").matches;
-    if (!adjuntar) {
-      // wa.me pasa por una página que a veces no encuentra la aplicación y ofrece descargarla.
-      if (celular) {
-        e.preventDefault();
-        location.href = `whatsapp://send?${datos}`;
-      }
-      return;
-    }
-    if (!celular || !navigator.canShare?.({ files: [new File([], "r.pdf", { type: "application/pdf" })] })) {
+    if (!esCelular() || !navigator.canShare?.({ files: [new File([], "r.pdf", { type: "application/pdf" })] })) {
       bajar(url);
       setAviso("El PDF se descargó: arrastralo al chat.");
       return;
@@ -54,7 +57,11 @@ export function BotonesRecibo({ url, telefono, mensaje, adjuntar }: { url: strin
 
   return (
     <div className="en-linea">
-      <a className="boton chico" href={`https://wa.me/${telefono}?text=${encodeURIComponent(mensaje)}`} target="_blank" rel="noreferrer" onClick={enviar}><Icono nombre="whatsapp" tamano={19} />WhatsApp</a>
+      {adjuntar ? (
+        <a className="boton chico" href={`https://wa.me/${telefono}?text=${encodeURIComponent(mensaje)}`} target="_blank" rel="noreferrer" onClick={enviar}><Icono nombre="whatsapp" tamano={19} />WhatsApp</a>
+      ) : (
+        <BotonWhatsapp telefono={telefono} mensaje={mensaje}>WhatsApp</BotonWhatsapp>
+      )}
       <a className="boton secundario chico" href={url} download><Icono nombre="descargar" tamano={19} />Descargar</a>
       <small role="status">{aviso}</small>
     </div>

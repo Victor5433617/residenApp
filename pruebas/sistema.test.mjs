@@ -4,7 +4,7 @@ import { execFileSync, spawn } from "node:child_process";
 import http from "node:http";
 import { after, before, test } from "node:test";
 import pg from "pg";
-import { conceptoGarantia, conceptosMes, enLetras, mensajeWhatsapp, RECIBO_DE_FABRICA, sitioPublico } from "../lib/recibo.ts";
+import { conceptoGarantia, conceptosMes, enLetras, mensajeCobro, mensajeWhatsapp, RECIBO_DE_FABRICA, sitioPublico } from "../lib/recibo.ts";
 import { telefonoWhatsapp } from "../lib/formato.ts";
 
 const PUERTO = 3199;
@@ -170,6 +170,10 @@ test("recibo: monto en letras, conceptos de cada pago y teléfono", () => {
   assert.match(mensaje, /^Estimado\/a \*Ana Prueba\*:\n\n\*Dueño\* registró su pago y emitió el \*Recibo N\.º 000002\*[\s\S]*Total: 2\.084\.700 Gs\./);
   assert.doesNotMatch(mensaje, /Contacto|próximo pago|[{}]|\n{3}/); // sin datos cargados, esos renglones no van
   assert.match(mensajeWhatsapp(datos, { ...RECIBO_DE_FABRICA, telefono: "0981", correo: "a@b.c", datos_pago: "Alias 123" }), /Contacto: Teléfono 0981 o Correo a@b\.c\n\nDatos para su próximo pago: Alias 123\n/);
+
+  const aviso = (c) => mensajeCobro({ inquilino: "Ana Prueba", departamento: "6" }, cobro, { ...RECIBO_DE_FABRICA, ...c });
+  assert.match(aviso({ datos_pago: "Alias 123" }), /^Hola, \*Ana Prueba\*:[\s\S]*\*enero 2027\*, departamento 6:\n\nAlquiler de enero 2027: 1\.800\.000 Gs\.\nEnergía eléctrica \(Medidor 389 a 827: 438 kWh\): 284\.700 Gs\.\n\*Total a pagar: 2\.084\.700 Gs\.\*\n\nDatos para pagar: Alias 123\n/);
+  assert.doesNotMatch(aviso({}), /Datos para pagar|[{}]|\n{3}|Recibo N/);
 
   for (const h of ["localhost:3000", "192.168.0.7:3000", "mi-pc", "mi-pc.local", null]) assert.equal(sitioPublico(h), "");
   assert.equal(sitioPublico("residenapp.vercel.app"), "https://residenapp.vercel.app");

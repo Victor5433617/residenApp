@@ -21,6 +21,7 @@ Después de cada cambio en el sistema, anotarlo en `CAMBIOS.md`, arriba de todo,
 - A quien ya se fue no se le cobra la garantía que faltaba.
 - La garantía es lo único que acepta pagos parciales. Va separada del total del mes y, al completarse, dice "Garantía cancelada". Se puede parcelar en 2 a 36 meses: es una guía que propone el monto de cada pago, no obliga a pagar esa cifra.
 - Cada pago tiene su propio recibo: uno por mes pagado y uno por pago de garantía, aunque sean del mismo día. El número se da al registrar el pago, va en aumento para todo el edificio y no cambia (tampoco si el mes vuelve a pendiente y se paga de nuevo). Es un comprobante interno, no una factura.
+- Un mes pendiente se cobra con "Enviar cobro": un mensaje de WhatsApp sin PDF ni número. El recibo se manda solo después de marcarlo pagado.
 - Un mes pagado no se edita ni se borra: primero se vuelve a pendiente.
 - Un departamento con historial no se borra, se desactiva.
 

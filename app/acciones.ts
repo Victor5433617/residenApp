@@ -103,7 +103,7 @@ export async function guardarPrecio(_: Estado, f: FormData) {
 
 export async function guardarRecibo(_: Estado, f: FormData) {
   return ejecutar(async () => {
-    const plantilla = (campo: "en_concepto" | "whatsapp" | "concepto_alquiler", nombre: string, max: number) => {
+    const plantilla = (campo: "en_concepto" | "whatsapp" | "cobro" | "concepto_alquiler", nombre: string, max: number) => {
       const v = texto(f, campo, nombre, { max: max + 50 }).replaceAll("\r\n", "\n");
       const mal = [...v.matchAll(/\{(.*?)\}/g)].find((m) => !VARIABLES[campo].includes(m[1]));
       if (mal) throw new ErrorDeUso(`${nombre}: no existe el dato ${mal[0]}.`);
@@ -131,7 +131,8 @@ export async function guardarRecibo(_: Estado, f: FormData) {
       firma: texto(f, "firma", "Debajo de la firma", { max: 40, opcional: true }),
       pie: texto(f, "pie", "Pie", { max: 90, opcional: true }),
       datos_pago: texto(f, "datos_pago", "Datos para pagar", { max: 200, opcional: true }),
-      whatsapp: plantilla("whatsapp", "Mensaje de WhatsApp", 1000),
+      whatsapp: plantilla("whatsapp", "Mensaje con el recibo", 1000),
+      cobro: plantilla("cobro", "Mensaje para cobrar", 1000),
       lecturas: f.has("lecturas"),
     };
     await consultar("UPDATE configuracion SET recibo = $1, actualizado_en = now()", [recibo]);

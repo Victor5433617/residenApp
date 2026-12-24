@@ -31,6 +31,16 @@ Contacto: {contacto}
 Datos para su próximo pago: {datos_pago}
 
 ¡Gracias por su pago!`,
+  cobro: `Hola, *{inquilino}*:
+
+Le enviamos el detalle de *{mes}*, departamento {departamento}:
+
+{detalle}
+*Total a pagar: {total}*
+
+Datos para pagar: {datos_pago}
+
+Cuando haga el pago, envíenos el comprobante por este medio y le mandamos su recibo. ¡Gracias!`,
   lecturas: true,
 };
 export type ConfigRecibo = typeof RECIBO_DE_FABRICA;
@@ -38,6 +48,7 @@ export type ConfigRecibo = typeof RECIBO_DE_FABRICA;
 export const VARIABLES = {
   en_concepto: ["conceptos", "departamento", "inquilino", "fecha", "total"],
   whatsapp: ["inquilino", "nombre", "emisor", "numero", "departamento", "detalle", "total", "fecha", "enlace", "contacto", "datos_pago"],
+  cobro: ["inquilino", "nombre", "emisor", "mes", "departamento", "detalle", "total", "contacto", "datos_pago"],
   concepto_alquiler: ["mes"],
 };
 
@@ -98,18 +109,33 @@ export const numeroRecibo = (n: number) => String(n).padStart(6, "0");
 /** Dirección para enlaces que abre otra persona, o "" si el sistema corre solo en esta PC o red. */
 export const sitioPublico = (host: string | null) => (host && /\.[a-z]{2,}$/i.test(host) && !/\.(local|lan|home|internal)$/i.test(host) ? `https://${host}` : "");
 
-/** Un renglón que solo tiene datos sin cargar no se manda (por ejemplo, "Contacto:" sin teléfono ni correo). */
-export function mensajeWhatsapp(d: DatosRecibo, c: ConfigRecibo, enlace = ""): string {
+/** Completa un mensaje. Un renglón que solo tiene datos sin cargar no se manda (por ejemplo, "Contacto:" sin teléfono ni correo). */
+function redactar(plantilla: string, inquilino: string, c: ConfigRecibo, propios: Record<string, string>): string {
   const valores: Record<string, string> = {
-    inquilino: d.inquilino, nombre: d.inquilino.split(/\s+/)[0], emisor: c.nombre, numero: numeroRecibo(d.numero), departamento: d.departamento,
-    detalle: d.conceptos.map((x) => `${x.nombre}: ${gs(x.importe)}`).join("\n"), total: gs(totalRecibo(d.conceptos)), fecha: verFecha(d.fecha),
-    contacto: [c.telefono && `Teléfono ${c.telefono}`, c.correo && `Correo ${c.correo}`].filter(Boolean).join(" o "), datos_pago: c.datos_pago, enlace,
+    inquilino, nombre: inquilino.split(/\s+/)[0], emisor: c.nombre, datos_pago: c.datos_pago,
+    contacto: [c.telefono && `Teléfono ${c.telefono}`, c.correo && `Correo ${c.correo}`].filter(Boolean).join(" o "), ...propios,
   };
   const vacio = (renglon: string) => {
     const datos = [...renglon.matchAll(/\{(\w+)\}/g)].map(([, v]) => valores[v]);
     return datos.length > 0 && datos.every((v) => v === "");
   };
-  return reemplazar(c.whatsapp.split("\n").filter((r) => !vacio(r)).join("\n"), valores).replace(/\n{3,}/g, "\n\n").trim();
+  return reemplazar(plantilla.split("\n").filter((r) => !vacio(r)).join("\n"), valores).replace(/\n{3,}/g, "\n\n").trim();
+}
+
+export function mensajeWhatsapp(d: DatosRecibo, c: ConfigRecibo, enlace = ""): string {
+  return redactar(c.whatsapp, d.inquilino, c, {
+    numero: numeroRecibo(d.numero), departamento: d.departamento, fecha: verFecha(d.fecha), enlace,
+    detalle: d.conceptos.map((x) => `${x.nombre}: ${gs(x.importe)}`).join("\n"), total: gs(totalRecibo(d.conceptos)),
+  });
+}
+
+/** Aviso de un mes pendiente: no es un recibo ni lleva número. */
+export function mensajeCobro(d: { inquilino: string; departamento: string }, m: CobroRecibo, c: ConfigRecibo): string {
+  const conceptos = conceptosMes(m, c);
+  return redactar(c.cobro, d.inquilino, c, {
+    departamento: d.departamento, mes: mes(m.periodo).toLowerCase(), total: gs(totalRecibo(conceptos)),
+    detalle: conceptos.map((x) => `${x.nombre}${x.campo === "concepto_energia" ? ` (${x.detalle})` : ""}: ${gs(x.importe)}`).join("\n"),
+  });
 }
 
 export type Peso = 400 | 600 | 800;

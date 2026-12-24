@@ -4,6 +4,10 @@ Lo más nuevo va arriba.
 
 ## 2026-12-23
 
+### Enviar cobro por WhatsApp
+- Historial: los meses pendientes tienen el botón "Enviar cobro", que abre el chat con el detalle, el total y los datos para pagar. El recibo se sigue mandando después de marcar el mes como pagado.
+- Configuración: el texto se edita junto al mensaje del recibo, cada uno con su vista previa. No hay que ejecutar nada.
+
 ### WhatsApp desde el celular
 - Con el sistema publicado, el botón abre la aplicación de WhatsApp en el chat del inquilino, con el mensaje y el enlace al recibo, sin pasar por la página que ofrecía descargarla. Antes compartía el PDF y WhatsApp descartaba el texto. No hay que ejecutar nada.
 

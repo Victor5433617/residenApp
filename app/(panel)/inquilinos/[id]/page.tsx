@@ -5,7 +5,7 @@ import {
   agregarPagoGarantia, anularLiquidacion, anularSalida, borrarCobro, borrarPagoGarantia, eliminarInquilino,
   liquidarGarantia, marcarPagado, registrarSalida, volverPendiente,
 } from "@/app/acciones";
-import { BotonesRecibo } from "@/components/BotonesRecibo";
+import { BotonesRecibo, BotonWhatsapp } from "@/components/BotonesRecibo";
 import { Campo } from "@/components/Campo";
 import { CampoMonto } from "@/components/CampoMonto";
 import { Formulario } from "@/components/Formulario";
@@ -16,7 +16,7 @@ import { exigirUsuario } from "@/lib/auth";
 import { consultar } from "@/lib/db";
 import { cuotaGarantia, fecha, gs, hoy, mes, miles, telefonoWhatsapp } from "@/lib/formato";
 import { leerId } from "@/lib/parametros";
-import { conceptoGarantia, conceptosMes, configRecibo, mensajeWhatsapp, numeroRecibo, reciboListo, sitioPublico, type Concepto } from "@/lib/recibo";
+import { conceptoGarantia, conceptosMes, configRecibo, mensajeCobro, mensajeWhatsapp, numeroRecibo, reciboListo, sitioPublico, type Concepto } from "@/lib/recibo";
 import { periodoActual, ultimaLectura } from "@/lib/resumen";
 
 type Inquilino = {
@@ -221,7 +221,7 @@ export default async function FichaInquilino({ params, searchParams }: { params:
                             </>
                           )}
                         </td>
-                        <td>{c.pagado_en ? recibo(`/recibos/mes/${c.id}`, c, c.pagado_en, conceptosMes(c, disenio)) : <span className="tenue">Cuando esté pagado</span>}</td>
+                        <td>{c.pagado_en ? recibo(`/recibos/mes/${c.id}`, c, c.pagado_en, conceptosMes(c, disenio)) : c.total > 0 && <BotonWhatsapp telefono={telefonoWhatsapp(i.telefono)} mensaje={mensajeCobro({ inquilino: i.nombre, departamento: i.numero }, c, disenio)}>Enviar cobro</BotonWhatsapp>}</td>
                       </tr>
                     );
                   })}
